@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Financial Agent Workflow</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --card: #12121a;
+    --border: #1e1e2e;
+    --accent1: #00f5a0;
+    --accent2: #00d9f5;
+    --accent3: #f5a000;
+    --accent4: #f500a0;
+    --accent5: #a000f5;
+    --text: #e0e0f0;
+    --muted: #6060a0;
+    --line: rgba(0,245,160,0.3);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 50px 24px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 60px;
+    animation: fadeDown 0.8s ease forwards;
+  }
+
+  .header .tag {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent1);
+    border: 1px solid var(--accent1);
+    padding: 4px 14px;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+  }
+
+  .header h1 {
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(135deg, var(--accent1), var(--accent2), var(--accent5));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+
+  .header p {
+    color: var(--muted);
+    font-size: 15px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Flow Layout */
+  .flow {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    align-items: center;
+  }
+
+  /* Arrow connector */
+  .arrow {
+    width: 2px;
+    height: 40px;
+    background: linear-gradient(to bottom, var(--accent1), transparent);
+    position: relative;
+    animation: pulse 2s infinite;
+  }
+
+  .arrow::after {
+    content: '▼';
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: var(--accent1);
+    font-size: 12px;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* Node cards */
+  .node {
+    width: 100%;
+    max-width: 700px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+    cursor: default;
+    animation: fadeUp 0.6s ease forwards;
+    opacity: 0;
+  }
+
+  .node:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent1);
+  }
+
+  .node-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .node-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .node-body {
+    padding: 16px 20px;
+    background: var(--card);
+    font-size: 13px;
+    line-height: 1.7;
+    color: #b0b0d0;
+  }
+
+  .node-body ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .node-body ul li::before {
+    content: '→ ';
+    font-family: 'Space Mono', monospace;
+  }
+
+  .node-body .pill {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 2px;
+    margin: 2px 3px;
+    font-weight: 700;
+  }
+
+  /* Colors per node */
+  .node.input    { --nc: var(--accent2); }
+  .node.tool1    { --nc: var(--accent1); }
+  .node.tool2    { --nc: var(--accent3); }
+  .node.tool3    { --nc: #ff6b6b; }
+  .node.tool4    { --nc: var(--accent5); }
+  .node.tool5    { --nc: var(--accent4); }
+  .node.decision { --nc: var(--accent3); }
+  .node.output   { --nc: var(--accent1); }
+  .node.ui       { --nc: var(--accent2); }
+  .node.compare  { --nc: var(--accent4); }
+
+  .node .node-header {
+    background: color-mix(in srgb, var(--nc) 12%, var(--card));
+    border-bottom: 1px solid color-mix(in srgb, var(--nc) 25%, transparent);
+    color: var(--nc);
+  }
+
+  .node .node-header .badge {
+    margin-left: auto;
+    font-size: 9px;
+    padding: 2px 8px;
+    border: 1px solid var(--nc);
+    color: var(--nc);
+    border-radius: 2px;
+    opacity: 0.7;
+  }
+
+  /* Split decision */
+  .split {
+    width: 100%;
+    max-width: 700px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .split .node { max-width: 100%; }
+
+  /* Compare section */
+  .compare-section {
+    width: 100%;
+    max-width: 700px;
+    margin-top: 50px;
+    border-top: 1px dashed var(--muted);
+    padding-top: 50px;
+  }
+
+  .compare-title {
+    text-align: center;
+    margin-bottom: 24px;
+    font-size: 13px;
+    color: var(--accent4);
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 2px;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 50px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    max-width: 700px;
+    width: 100%;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* Animations */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .node:nth-child(1)  { animation-delay: 0.1s; }
+  .node:nth-child(2)  { animation-delay: 0.2s; }
+  .node:nth-child(3)  { animation-delay: 0.3s; }
+  .node:nth-child(4)  { animation-delay: 0.4s; }
+  .node:nth-child(5)  { animation-delay: 0.5s; }
+  .node:nth-child(6)  { animation-delay: 0.6s; }
+  .node:nth-child(7)  { animation-delay: 0.7s; }
+
+  .glow {
+    box-shadow: 0 0 20px color-mix(in srgb, var(--nc) 20%, transparent);
+  }
+
+  code {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    background: rgba(255,255,255,0.05);
+    padding: 1px 6px;
+    border-radius: 2px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="tag">Project Workflow</div>
+    <h1>Financial Data Insight Agent</h1>
+    <p>🇮🇳 Indian Stock Market • NSE / BSE • 6 Tools • Gradio UI</p>
+  </div>
+
+  <div class="flow">
+
+    <!-- USER INPUT -->
+    <div class="node input glow" style="animation-delay:0.1s">
+      <div class="node-header">
+        <span class="node-icon">👤</span>
+        User Input
+        <span class="badge">START</span>
+      </div>
+      <div class="node-body">
+        <ul>
+          <li>User types a stock ticker (e.g. <code>RELIANCE</code>, <code>TCS</code>, <code>INFY</code>)</li>
+          <li>Agent auto-appends <code>.NS</code> → becomes <code>RELIANCE.NS</code> (NSE format)</li>
+          <li>Input accepted via <strong>Gradio UI</strong> (browser-based interface)</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="arrow"></div>
+
+    <!-- TOOL 1 -->
+    <div class="node tool1" style="animation-delay:0.2s">
+      <div class="node-header">
+        <span class="node-icon">🔧</span>
+        Tool 1 — fetch_stock_data()
+        <span class="badge">TOOL</span>
+      </div>
+      <div class="node-body">
+        <ul>
+          <li>Calls <code>yfinance</code> library (Yahoo Finance data)</li>
+          <li>Fetches last <strong>60 days</strong> of OHLCV data (Open, High, Low, Close, Volume)</li>
+          <li>Validates ticker — handles invalid/delisted stocks gracefully</li>
+          <li>Returns: <code>DataFrame</code> + <code>company_name</code></li>
+        </ul>
+        <br>
+        <div>
+          <span class="pill" style="background:rgba(0,245,160,0.1);color:#00f5a0;border:1px solid #00f5a0">✅ Success → Continue</span>
+          <span class="pill" style="background:rgba(245,0,0,0.1);color:#ff6b6b;border:1px solid #ff6b6b">❌ Fail → Show Error</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow"></div>
+
+    <!-- TOOLS 2-5 in sequence -->
+    <div class="node tool2" style="animation-delay:0.3s">
+      <div class="node-header">
+        <span class="node-icon">🔧</span>
+        Tool 2 — analyze_trend()
+        <span class="badge">TOOL</span>
+      </div>
+      <div class="node-body">
+        <ul>
+          <li>Calculates <strong>30-day price change %</strong> (first → last close)</li>
+          <li>Calculates <strong>Volatility</strong> using Coefficient of Variation (CV = std/mean × 100)</li>
+          <li>Decision logic:
+            <span class="pill" style="background:rgba(245,160,0,0.1);color:#f5a000">CV &gt; 5% → Volatile ⚠️</span>
+            <span class="pill" style="background:rgba(0,245,160,0.1);color:#00f5a0">Change &gt; 3% → Uptrend 📈</span>
+            <span class="pill" style="background:rgba(255,107,107,0.1);color:#ff6b6b">Change &lt; -3% → Downtrend 📉</span>
+            <span class="pill" style="background:rgba(100,100,200,0.1);color:#a0a0f0">Else → Stable ➡️</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="arrow"></div>
+
+    <div class="node tool3" style="animation-delay:0.4s">
+      <div class="node-header">
+        <span class="node-icon">🔧</span>
+        Tool 3 — calculate_rsi()
+        <span class="badge">TOOL</span>
+      </div>
+      <div class="node-body">
+        <ul>
+          <li>RSI Period: <strong>14 days</strong></li>
+          <li>Formula: <code>RSI = 100 - (100 / (1 + RS))</code> where RS = Avg Gain / Avg Loss</li>
+          <li>Signal logic:
+            <span class="pill" style="background:rgba(255,50,50,0.15);color:#ff6b6b">RSI &gt; 70 → Overbought 🔴</span>
+            <span class="pill" style="background:rgba(0,245,160,0.1);color:#00f5a0">RSI &lt; 30 → Oversold 🟢</span>
+            <span class="pill" style="background:rgba(150,150,200,0.1);color:#a0a0d0">30–70 → Neutral ⚪</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="arrow"></div>
+
+    <div class="node tool4" style="animation-delay:0.5s">
+      <div class="node-header">
+        <span class="node-icon">🔧</span>
+        Tool 4 — calculate_moving_averages()
+        <span class="badge">TOOL</span>
+      </div>
+      <div class="node-body">
+        <ul>
+          <li>Computes <strong>SMA 7</strong> (7-day Simple Moving Average)</li>
+          <li>Computes <strong>SMA 20</strong> (20-day Simple Moving Average)</li>
+          <li>Cross detection:
+            <span class="pill" style="background:rgba(245,160,0,0.1);color:#f5a000">SMA7 &gt; SMA20 → Golden Cross 🌟 (Bullish)</span>
+            <span class="pill" style="background:rgba(150,0,200,0.1);color:#a000f5">SMA7 &lt; SMA20 → Death Cross 💀 (Bearish)</span>
+          </li>
+          <li>Also checks: Price above/below SMA20</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="arrow"></div>
+
+    <div class="node tool5" style="animation-delay:0.6s">
+      <div class="node-header">
+        <span class="node-icon">🔧</span>
+        Tool 5 — detect_breakout_breakdown()
+        <span class="badge">TOOL</span>
+      </div>
+      <div class="node-body">
+        <ul>
+          <li><strong>Resistance</strong> = 30-day High | <strong>Support</strong> = 30-day Low</li>
+          <li>Uses 1% buffer to avoid false signals</li>
+          <li>Signal logic:
+            <span class="pill" style="background:rgba(0,245,160,0.1);color:#00f5a0">Price ≥ Resistance → 🚀 BREAKOUT</span>
+            <span class="pill" style="background:rgba(245,0,160,0.1);color:#f500a0">Price ≤ Support → 💥 BREAKDOWN</span>
+            <span class="pill" style="background:rgba(100,100,200,0.1);color:#a0a0f0">In-range → ↔️ Consolidating</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="arrow"></div>
+
+    <!-- DECISION -->
+    <div class="node decision" style="animation-delay:0.7s">
+      <div class="node-header">
+        <span class="node-icon">🧠</span>
+        Agent Decision & Reasoning Log
+        <span class="badge">BRAIN</span>
+      </div>
+      <div class="node-body">
+        <ul>
+          <li>All 5 tool outputs are aggregated into one summary</li>
+          <li>Every reasoning step is logged with timestamps</li>
+          <li>Conditional branching:
+            <span class="pill" style="background:rgba(245,160,0,0.15);color:#f5a000">High Volatility → ⚠️ Risk Warning</span>
+            <span class="pill" style="background:rgba(0,245,160,0.1);color:#00f5a0">Uptrend → 📈 Growth Summary</span>
+          </li>
+          <li>Final plain-English insight generated in ₹ Indian format</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="arrow"></div>
+
+    <!-- OUTPUT -->
+    <div class="node output glow" style="animation-delay:0.8s">
+      <div class="node-header">
+        <span class="node-icon">📊</span>
+        Output — Gradio UI Display
+        <span class="badge">END</span>
+      </div>
+      <div class="node-body">
+        <ul>
+          <li>📋 <strong>Summary Table</strong> — Price, Change%, RSI, SMA7, SMA20, Signal</li>
+          <li>📉 <strong>Trend insight</strong> with plain-English explanation</li>
+          <li>📐 <strong>RSI + Moving Average</strong> analysis panel</li>
+          <li>🚀 <strong>Breakout/Breakdown</strong> signal with support & resistance levels</li>
+          <li>📅 <strong>Price Table</strong> — last 30 days OHLCV data in ₹</li>
+          <li>🧠 <strong>Reasoning Log</strong> — full step-by-step agent trace</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- COMPARE SECTION -->
+    <div class="compare-section">
+      <div class="compare-title">── BONUS FEATURE ──</div>
+
+      <div class="node compare glow" style="animation-delay:0.9s; max-width:100%">
+        <div class="node-header">
+          <span class="node-icon">⚔️</span>
+          Tool 6 — run_comparison() — Compare 2 Indian Stocks
+          <span class="badge">TOOL</span>
+        </div>
+        <div class="node-body">
+          <ul>
+            <li>User inputs <strong>two tickers</strong> (e.g. <code>HDFCBANK</code> vs <code>ICICIBANK</code>)</li>
+            <li>Runs <strong>Tools 1–5</strong> independently for each stock</li>
+            <li>Generates side-by-side comparison table</li>
+            <li>Auto-detects winner per metric (returns, volatility, RSI health)</li>
+            <li>Produces <strong>Verdict Summary</strong> in plain English</li>
+          </ul>
+          <br>
+          <div>
+            <span class="pill" style="background:rgba(245,0,160,0.1);color:#f500a0">🏆 Better Returns</span>
+            <span class="pill" style="background:rgba(0,213,245,0.1);color:#00d9f5">🛡️ Lower Risk</span>
+            <span class="pill" style="background:rgba(0,245,160,0.1);color:#00f5a0">🚀 Breakout Signal</span>
+            <span class="pill" style="background:rgba(245,160,0,0.1);color:#f5a000">⚠️ Overbought Alert</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend" style="margin-top:40px">
+      <div class="legend-item"><div class="legend-dot" style="background:#00d9f5"></div>User Interface Layer</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#00f5a0"></div>Data Fetching Tool</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f5a000"></div>Analysis Tool</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ff6b6b"></div>RSI Indicator</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#a000f5"></div>Moving Average Tool</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f500a0"></div>Breakout Detection</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f5a000"></div>Decision & Reasoning</div>
+    </div>
+
+  </div><!-- end flow -->
+
+</div>
+</body>
+</html>
